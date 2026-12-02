@@ -2,72 +2,95 @@ import curses
 import os
 import socket
 from sys import argv, exit
+from threading import Thread
 
 import shared
 
-op_size = 0
-op = ""
 
-data = {"-addr": "0.0.0.0:25565", "-admin_password": "?", "-username": "Random"}
+class Connection:
+    def __init__(self):
+        self.terminal_size = os.get_terminal_size()
+        self.width = self.terminal_size.columns
+        self.height = self.terminal_size.lines
+        self.clients = {}
 
-if len(argv) < 2:
-    print(f"usage: {argv[0]} [ARGS]")
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-    print(
-        "\nargs:\n\n-addr [connection-address]\n-username [username]\n-admin_password [password]"
-    )
+        self.args = {
+            "-addr": "0.0.0.0:25565",
+            "-admin_password": "?",
+            "-username": "Random",
+        }
+        self.addr: list = []
 
-for arg in argv[1:]:
-    if op_size < 1:
-        op = arg
-        op_size = 1
+    def parse_args(self):
+        op_size = 0
+        op = ""
 
-        if not op in data:
-            exit(f"unknown arguement {arg}")
+        if len(argv) < 2:
+            print(f"usage: {argv[0]} [ARGS]")
 
-        continue
+            print(
+                "\nargs:\n\n-addr [connection-address]\n-username [username]\n-admin_password [password]"
+            )
 
-    data[op] = arg
-    op_size -= 1
+        for arg in argv[1:]:
+            if op_size < 1:
+                op = arg
+                op_size = 1
 
-sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-address = data["-addr"].split(":")
+                if not op in self.args:
+                    exit(f"unknown arguement {arg}")
 
-sock.connect((address[0], int(address[1])))
+                continue
 
-shared.customSend(
-    sock,
-    {
-        "op": 0,
-        "d": {"username": data["-username"], "admin_password": data["-admin_password"]},
-    },
-)
+            self.args[op] = arg
+            op_size -= 1
 
+        self.addr = self.args["-addr"].split(":")
 
-def main(stdscr: curses.window):
-    terminal_size = os.get_terminal_size()
-    width = terminal_size.columns
-    height = terminal_size.lines
+    def connect(self):
+        self.sock.connect((self.addr[0], int(self.addr[1])))
 
-    curses.set_escdelay(25)
-    curses.curs_set(0)
-    stdscr.nodelay(True)
+        shared.customSend(
+            self.sock,
+            {
+                "op": 0,
+                "d": {
+                    "username": self.args["-username"],
+                    "admin_password": self.args["-admin_password"],
+                },
+            },
+        )
 
-    clients = shared.customRecv(sock, log=True)
+    def init_connection(self):
+        self.parse_args()
+        self.connect()
+        Thread(target=self.handle_connection, daemon=True).start()
 
-    while True:
-        key = stdscr.getch()
+    def handle_connection(self):
+        pass
 
-        if key == 27:
-            break
+    def main(self, stdscr: curses.window):
+        curses.set_escdelay(25)
+        curses.curs_set(0)
+        stdscr.nodelay(True)
 
-        stdscr.addstr(0, width // 2, "Last Letter CLI")
+        while True:
+            key = stdscr.getch()
 
-        for index, client in enumerate(clients["d"]["clients"]):
-            stdscr.addstr(0, index + 1, client["username"])
+            if key == 27:
+                break
 
-        stdscr.refresh()
+            stdscr.addstr(0, self.width // 2, "Last Letter CLI")
+
+            for index, client in enumerate(self.clients):
+                stdscr.addstr(0, index + 1, self.clients[client]["username"])
+
+            stdscr.refresh()
 
 
 if __name__ == "__main__":
-    curses.wrapper(main)
+    client = Connection()
+    client.init_connection()
+    curses.wrapper(client.main)
