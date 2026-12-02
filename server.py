@@ -109,9 +109,7 @@ class Client:
 
         clients = self.server.get_clients(self)
 
-        shared.customSend(
-            self.sock, {"op": 0, "d": {"clients": clients, "admin": self.admin}}
-        )
+        shared.customSend(self.sock, {"op": 0, "d": {"clients": clients}})
 
     def send_error(self, msg: str):
         shared.customSend(self.sock, {"op": 30, "d": "invalid username"})
@@ -169,7 +167,7 @@ class Server:
             if client.id == me.id:
                 continue
 
-            data.append({"username": client.username})
+            data.append({"username": client.username, "admin": client.admin})
 
         return data
 
