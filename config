@@ -1,9 +1,0 @@
-lobby.size = 4
-lobby.name = unnamed lobby
-lobby.description = a lobby
-lobby.ip = 0.0.0.0
-lobby.port = 25565
-words.packs = []
-words.progression = 3
-words.prefix = {'start': 1, 'max': 10, 'banned': []}
-words.banned = {}
