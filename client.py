@@ -69,7 +69,22 @@ class Connection:
         Thread(target=self.handle_connection, daemon=True).start()
 
     def handle_connection(self):
-        pass
+        while True:
+            d = shared.customRecv(self.sock, log=False)
+
+            match d["op"]:
+                case 0:
+                    self.clients["You"] = {"username": "You"}
+                    self.add_clients(d)
+                case 10:
+                    self.add_clients(d)
+
+    def add_clients(self, d: dict):
+        for client in d["d"]:
+            self.clients[client["username"]] = client
+
+    def remove_client(self, d):
+        self.clients.pop(d["username"])
 
     def main(self, stdscr: curses.window):
         curses.set_escdelay(25)
