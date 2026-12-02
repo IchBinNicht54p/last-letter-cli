@@ -103,7 +103,11 @@ class Client:
             self.admin = True
 
         self.update_prefix()
-        self.broadcast({"op": 10, "username": self.username, "admin": self.admin})
+
+        self.broadcast(
+            {"op": 10, "d": {"username": self.username, "admin": self.admin}}
+        )
+
         self.log("authorized")
         self.log("sending clients")
 
@@ -157,7 +161,10 @@ class Server:
             if c.id == client.id:
                 continue
 
-            shared.customSend(c.sock, {"op": 99, "d": {"username": client.username}})
+            shared.customSend(
+                c.sock, {"op": 99, "d": {"username": client.username, "d": d}}
+            )
+
             self.log(f"{client.prefix} broadcasted to {c.prefix} {d}")
 
     def get_clients(self, me: Client):

@@ -23,6 +23,9 @@ class Connection:
         }
         self.addr: list = []
 
+        self.fps = 30
+        self.game_title = "Last Letter CLI"
+
     def parse_args(self):
         op_size = 0
         op = ""
@@ -75,13 +78,19 @@ class Connection:
             match d["op"]:
                 case 0:
                     self.clients["You"] = {"username": "You"}
-                    self.add_clients(d)
-                case 10:
-                    self.add_clients(d)
 
-    def add_clients(self, d: dict):
-        for client in d["d"]:
-            self.clients[client["username"]] = client
+                    for client in d["d"]["clients"]:
+                        self.add_client(client)
+                case 99:
+                    payload = d["d"]["d"]["d"]
+                    match d["d"]["d"]["op"]:
+                        case 10:
+                            self.add_client(payload)
+                        case 11:
+                            self.remove_client(payload)
+
+    def add_client(self, d: dict):
+        self.clients[d["username"]] = d
 
     def remove_client(self, d):
         self.clients.pop(d["username"])
@@ -92,17 +101,19 @@ class Connection:
         stdscr.nodelay(True)
 
         while True:
+            stdscr.erase()
             key = stdscr.getch()
 
             if key == 27:
                 break
 
-            stdscr.addstr(0, self.width // 2, "Last Letter CLI")
+            stdscr.addstr(0, (self.width // 2) - len(self.game_title), self.game_title)
 
             for index, client in enumerate(self.clients):
-                stdscr.addstr(0, index + 1, self.clients[client]["username"])
+                stdscr.addstr(index + 2, 2, self.clients[client]["username"])
 
             stdscr.refresh()
+            curses.napms(int(1000 / self.fps))
 
 
 if __name__ == "__main__":
