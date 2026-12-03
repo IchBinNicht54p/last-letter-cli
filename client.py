@@ -170,13 +170,17 @@ class Connection:
 
             shared.customSend(self.sock, {"op": 11, "d": self.input}, log=False)
 
+    def draw_line(self, stdscr: curses.window, x, y, text):
+        stdscr.move(y, x)
+        stdscr.clrtoeol()
+        stdscr.addstr(y, x, text)
+
     def main(self, stdscr: curses.window):
         curses.set_escdelay(25)
         curses.curs_set(0)
         stdscr.nodelay(True)
 
         while True:
-            stdscr.erase()
             key = stdscr.getch()
 
             if key == 27:
@@ -192,15 +196,21 @@ class Connection:
             stdscr.addstr(0, (self.width // 2) - len(self.game_title), self.game_title)
 
             for index, client in enumerate(self.clients):
-                stdscr.addstr(index + 2, 2, self.clients[client]["username"])
+                self.draw_line(stdscr, 2, index + 2, self.clients[client]["username"])
 
             if self.admin and not self.start:
                 stdscr.addstr(8, 2, self.admin_text)
 
             if self.alert_timer > 0:
-                stdscr.addstr(
-                    self.height - 2, 2, f"{self.alert_timer} {self.alert_message}"
+                self.draw_line(
+                    stdscr,
+                    2,
+                    self.height - 2,
+                    f"{self.alert_timer} {self.alert_message}",
                 )
+
+                if self.alert_timer <= 1:
+                    self.draw_line(stdscr, 2, self.height - 2, "")
 
                 self.alert_timer -= 1
 
@@ -214,24 +224,28 @@ class Connection:
                 )
 
                 if self.my_turn:
-                    stdscr.addstr(
-                        14,
+                    self.draw_line(
+                        stdscr,
                         2,
+                        14,
                         "It's your turn. Start typing and words will appear. Press enter to finish your answer",
                     )
 
-                    stdscr.addstr(17, 2, f"Your text: {self.input}")
+                    self.draw_line(stdscr, 2, 17, f"Your text: {self.input}")
                     self.handle_input(key)
                 else:
-                    stdscr.addstr(
-                        14,
+                    self.draw_line(
+                        stdscr,
                         2,
+                        14,
                         f"{self.current_player} is currently typing. This text will change when it's your turn",
                     )
 
-                    stdscr.addstr(17, 2, f"Their text: {self.opponent_input}")
+                    self.draw_line(stdscr, 2, 17, f"Their text: {self.input}")
 
-            stdscr.refresh()
+            stdscr.noutrefresh()
+            curses.doupdate()
+
             curses.napms(int(1000 / self.fps))
 
 
