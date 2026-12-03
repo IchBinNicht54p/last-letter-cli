@@ -55,10 +55,36 @@ class Client:
         if not self.server.start:
             return
 
+        if self.server.beginning:
+            valid = False
+
+            for prefix in self.server.start_prefix:
+                if word.startswith(prefix):
+                    valid = True
+
+                    break
+
+            if not valid:
+                self.send_error(f"{word} doe not begin with the start prefix")
+
+                return
+        else:
+            if not word.startswith(self.server.current_prefix):
+                self.send_error(
+                    f"{word} does not begin with {self.server.current_prefix}"
+                )
+
         feedback = self.server.handler.use_word(word)
 
         if not feedback:
-            self.send_error(f"{word} is not a word")
+            self.send_error(f"{word} is not a valid word")
+
+            return
+
+        self.server.new_word(word)
+
+        if self.server.beginning:
+            self.server.beginning = False
 
     def handle(self):
         self.log("handling client")
@@ -160,7 +186,10 @@ class Server:
         self.clients: list[Client] = []
         self.players = []
         self.current_player = 0
+        self.start_prefix = []
+        self.current_prefix = ""
         self.start = False
+        self.beginning = False
 
         self.admin_password = "123"
 
@@ -169,11 +198,12 @@ class Server:
         self.sock.listen(4)
 
     def start_game(self):
+        self.beginning = True
         self.current_player = 0
         self.players = self.get_all_clients()
         self.handler.init()
 
-        prefix = self.handler.get_init_prefix()
+        self.start_prefix = self.handler.get_init_prefix()
 
         self.server_broadcast(
             {
@@ -181,15 +211,31 @@ class Server:
                 "d": {
                     "username": self.players[self.current_player]["username"],
                     "id": self.players[self.current_player]["id"],
-                    "prefix": prefix,
+                    "prefix": self.start_prefix,
                 },
             }
         )
 
         self.start = True
 
-    def handle_game(self):
-        pass
+    def new_word(self, word: str):
+        self.current_player += 1
+
+        if self.current_player > len(self.players) - 1:
+            self.current_player = 0
+
+        self.current_prefix = self.handler.create_prefix(word)
+
+        self.server_broadcast(
+            {
+                "op": 1,
+                "d": {
+                    "username": self.players[self.current_player]["username"],
+                    "id": self.players[self.current_player]["id"],
+                    "prefix": self.current_prefix,
+                },
+            }
+        )
 
     def listen(self):
         self.log(
@@ -260,7 +306,13 @@ class Server:
 
 if __name__ == "__main__":
     if len(argv) < 3:
-        exit(f"usage: {argv[0]} [IP] [PORT]")
+        print(f"usage: {argv[0]} [IP] [PORT]")
 
-    server = Server(Address(argv[1], int(argv[2])))
+        ip = "0.0.0.0"
+        port = 25565
+    else:
+        ip = argv[1]
+        port = int(argv[2])
+
+    server = Server(Address(ip, port))
     server.listen()

@@ -109,7 +109,7 @@ class Connection:
                     payload = d["d"]["d"]["d"]
 
                     match d["d"]["d"]["op"]:
-                        case 0:
+                        case 1:
                             self.opponent_input = payload
                         case 10:
                             self.add_client(payload)
@@ -133,6 +133,17 @@ class Connection:
                                 self.input = ""
                             else:
                                 self.my_turn = False
+                                self.opponent_input = ""
+                        case 1:
+                            self.current_player = payload["username"]
+                            self.current_prefix = payload["prefix"]
+
+                            if payload["id"] == self.id:
+                                self.my_turn = True
+                                self.input = ""
+                            else:
+                                self.my_turn = False
+                                self.opponent_input = ""
 
     def add_client(self, d: dict):
         self.clients[d["username"]] = d
@@ -209,7 +220,7 @@ class Connection:
                         "It's your turn. Start typing and words will appear. Press enter to finish your answer",
                     )
 
-                    stdscr.addstr(15, 2, self.input)
+                    stdscr.addstr(17, 2, f"Your text: {self.input}")
                     self.handle_input(key)
                 else:
                     stdscr.addstr(
@@ -218,7 +229,7 @@ class Connection:
                         f"{self.current_player} is currently typing. This text will change when it's your turn",
                     )
 
-                    stdscr.addstr(15, 2, self.opponent_input)
+                    stdscr.addstr(17, 2, f"Their text: {self.opponent_input}")
 
             stdscr.refresh()
             curses.napms(int(1000 / self.fps))
