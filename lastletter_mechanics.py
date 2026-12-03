@@ -172,7 +172,7 @@ class LastLetterHandler:
         return choices
 
     def use_word(self, word: str, response_size=1):
-        if not word in self.dynamic_words:
+        if not word.lower() in [w.lower() for w in self.dynamic_words]:
             return False
 
         self.dynamic_words.remove(word)
@@ -209,7 +209,7 @@ class LastLetterHandler:
             if not word.startswith(prefix) or not word.endswith(suffix):
                 continue
 
-            available_words.append(word)
+            available_words.append(word.lower())
 
         return available_words
 
