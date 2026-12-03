@@ -1,6 +1,7 @@
 import curses
 import os
 import socket
+import traceback
 from sys import argv, exit, hexversion
 from threading import Thread
 
@@ -91,59 +92,63 @@ class Connection:
         self.alert_message = msg
 
     def handle_connection(self):
-        while True:
-            d = shared.customRecv(self.sock, log=False)
+        try:
+            while True:
+                d = shared.customRecv(self.sock, log=False)
 
-            match d["op"]:
-                case 0:
-                    self.clients["You"] = {"username": "You"}
-                    self.admin = d["d"]["admin"]
-                    self.id = d["d"]["id"]
+                match d["op"]:
+                    case 0:
+                        self.clients["You"] = {"username": "You"}
+                        self.admin = d["d"]["admin"]
+                        self.id = d["d"]["id"]
 
-                    for client in d["d"]["clients"]:
-                        self.add_client(client)
-                case 30:
-                    self.alert(f"server sent error: {d['d']}")
+                        for client in d["d"]["clients"]:
+                            self.add_client(client)
+                    case 30:
+                        self.alert(f"server sent error: {d['d']}")
 
-                case 99:
-                    payload = d["d"]["d"]["d"]
+                    case 99:
+                        payload = d["d"]["d"]["d"]
 
-                    match d["d"]["d"]["op"]:
-                        case 1:
-                            self.opponent_input = payload
-                        case 10:
-                            self.add_client(payload)
-                        case 11:
-                            self.remove_client(payload)
-                case 100:
-                    payload = d["d"]["d"]
+                        match d["d"]["d"]["op"]:
+                            case 1:
+                                self.opponent_input = payload
+                            case 10:
+                                self.add_client(payload)
+                            case 11:
+                                self.remove_client(payload)
+                    case 100:
+                        payload = d["d"]["d"]
 
-                    match d["d"]["op"]:
-                        case 0:
-                            self.start = True
+                        match d["d"]["op"]:
+                            case 0:
+                                self.start = True
 
-                            self.current_player = payload["username"]
-                            self.current_prefix = ""
+                                self.current_player = payload["username"]
+                                self.current_prefix = ""
 
-                            for prefix in payload["prefix"]:
-                                self.current_prefix += f"{prefix} "
+                                for prefix in payload["prefix"]:
+                                    self.current_prefix += f"{prefix} "
 
-                            if payload["id"] == self.id:
-                                self.my_turn = True
-                                self.input = ""
-                            else:
-                                self.my_turn = False
-                                self.opponent_input = ""
-                        case 1:
-                            self.current_player = payload["username"]
-                            self.current_prefix = payload["prefix"]
+                                if payload["id"] == self.id:
+                                    self.my_turn = True
+                                    self.input = ""
+                                else:
+                                    self.my_turn = False
+                                    self.opponent_input = ""
+                            case 1:
+                                self.current_player = payload["username"]
+                                self.current_prefix = payload["prefix"]
 
-                            if payload["id"] == self.id:
-                                self.my_turn = True
-                                self.input = ""
-                            else:
-                                self.my_turn = False
-                                self.opponent_input = ""
+                                if payload["id"] == self.id:
+                                    self.my_turn = True
+                                    self.input = ""
+                                else:
+                                    self.my_turn = False
+                                    self.opponent_input = ""
+        except Exception:
+            with open("client-error.log", "w") as f:
+                traceback.print_exc(file=f)
 
     def add_client(self, d: dict):
         self.clients[d["username"]] = d
@@ -191,7 +196,9 @@ class Connection:
                     self.start_game()
 
                 if self.start and self.my_turn:
-                    shared.customSend(self.sock, {"op": 10, "d": self.input}, log=False)
+                    shared.customSend(
+                        self.sock, {"op": 10, "d": self.input.lower()}, log=False
+                    )
 
             stdscr.addstr(0, (self.width // 2) - len(self.game_title), self.game_title)
 

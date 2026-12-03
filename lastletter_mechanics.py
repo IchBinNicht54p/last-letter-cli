@@ -108,13 +108,13 @@ class LastLetterHandler:
         self.log("loading available prefixes")
 
         for word in self.words:
-            if word[0] in self.available_prefixes:
+            if word[0].lower() in self.available_prefixes:
                 continue
 
             skip = False
 
             for prefix in self.config_prefix_banned:
-                if word.startswith(prefix):
+                if word.lower().startswith(prefix):
                     skip = True
 
                     break
@@ -122,7 +122,7 @@ class LastLetterHandler:
             if skip:
                 continue
 
-            self.available_prefixes.append(word[0])
+            self.available_prefixes.append(word[0].lower())
 
         self.dynamic_prefixes = self.available_prefixes.copy()
         self.prefix_size = self.config_prefix_start
@@ -175,7 +175,7 @@ class LastLetterHandler:
         if not word.lower() in [w.lower() for w in self.dynamic_words]:
             return False
 
-        self.dynamic_words.remove(word)
+        self.dynamic_words.remove(word.lower())
 
         prefix_size = self.prefix_size
         available_words = []
