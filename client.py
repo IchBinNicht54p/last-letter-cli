@@ -217,9 +217,10 @@ class Connection:
             if self.start:
                 stdscr.addstr(12, 2, "Game in progress")
 
-                stdscr.addstr(
-                    13,
+                self.draw_line(
+                    stdscr,
                     2,
+                    13,
                     f"{self.current_player}, create a word starting with {self.current_prefix}",
                 )
 
@@ -241,7 +242,7 @@ class Connection:
                         f"{self.current_player} is currently typing. This text will change when it's your turn",
                     )
 
-                    self.draw_line(stdscr, 2, 17, f"Their text: {self.input}")
+                    self.draw_line(stdscr, 2, 17, f"Their text: {self.opponent_input}")
 
             stdscr.noutrefresh()
             curses.doupdate()
