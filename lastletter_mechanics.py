@@ -1,33 +1,99 @@
 # API based on the mechanics of `LastLetter` a game on Roblox
 
+import json
+import os
 from random import randint
+from time import time_ns
 
 
 class LastLetterHandler:
     def __init__(self):
-        self.config_packs = ["10000-english-words"]
+        self.config_packs = [
+            "10000-english-words",
+            "english-words-alpha",
+            "english-words",
+        ]
+
         self.config_progression = 3
         self.config_prefix_start = 1
         self.config_prefix_max = 10
         self.config_prefix_banned = []
 
+        self.current_progression = 0
         self.prefix_size = 1
         self.words: list[str] = []
         self.available_prefixes: list[str] = []
         self.dynamic_words: list[str] = []
         self.dynamic_prefixes: list[str] = []
 
+        self.default_cache_config = {}
+        self.cache_json = {}
+
     def log(self, d: str):
         print(d)
+
+    def cache(self):
+        self.log("checking wordpack cache")
+        self.config_packs = sorted(self.config_packs)
+
+        if not os.path.exists("cache"):
+            os.mkdir("cache")
+
+        if not os.path.exists("cache/cache.json"):
+            with open("cache/cache.json", "w") as f:
+                json.dump(self.default_cache_config, f, indent=4)
+
+        with open("cache/cache.json", "r") as f:
+            self.cache_json = json.loads(f.read())
+
+        for pack in self.cache_json:
+            content = self.cache_json[pack]
+            contains = sorted(content["packs"])
+
+            if len(contains) != len(self.config_packs):
+                continue
+
+            valid = True
+
+            for i in range(len(contains)):
+                if contains[i] != self.config_packs[i]:
+                    valid = False
+
+                    break
+
+            if not valid:
+                continue
+
+            return content["path"]
+
+        return False
 
     def init(self):
         self.log("loading word packs")
 
-        for pack in self.config_packs:
-            self.load_pack(f"packs/{pack}.wordpack")
+        exists = self.cache()
+
+        if not exists:
+            for pack in self.config_packs:
+                self.load_pack(f"packs/{pack}.wordpack")
+
+            pack_id = hex(time_ns())[2:].zfill(32)
+            pack_path = f"cache/{pack_id}.wordpack"
+
+            self.cache_json[pack_id] = {"packs": self.config_packs, "path": pack_path}
+
+            with open(pack_path, "w") as f:
+                f.writelines(f"{word}," for word in self.words)
+
+            with open("cache/cache.json", "w") as f:
+                json.dump(self.cache_json, f, indent=4)
+        else:
+            with open(exists, "r") as f:
+                self.words = f.read().split(",")
+
+            self.words.pop(-1)
 
         self.dynamic_words = self.words.copy()
-
         self.log("loading available prefixes")
 
         for word in self.words:
@@ -113,6 +179,12 @@ class LastLetterHandler:
 
         if len(available_words) <= 1 and word[0] in self.dynamic_prefixes:
             self.dynamic_prefixes.remove(word[0])
+
+        self.current_progression += 1
+
+        if self.current_progression >= self.config_progression:
+            self.current_progression = 0
+            self.prefix_size += 1
 
         return available_words
 
