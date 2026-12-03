@@ -37,10 +37,28 @@ class Client:
             self.prefix = f"(Admin) - {self.prefix}"
 
     def start_game(self):
+        if not self.admin:
+            self.send_error("not enough permissions")
+
+            return
+
         players = self.server.get_clients(self)
 
         if len(players) < 1:
             self.send_error("not enough players to start the game")
+
+            return
+
+        self.server.start_game()
+
+    def play_word(self, word: str):
+        if not self.server.start:
+            return
+
+        feedback = self.server.handler.use_word(word)
+
+        if not feedback:
+            self.send_error(f"{word} is not a word")
 
     def handle(self):
         self.log("handling client")
@@ -60,9 +78,9 @@ class Client:
                     case 0:
                         self.auth(d["d"])
                     case 10:
-                        pass  # play word
+                        self.play_word(d["d"])
                     case 11:
-                        pass  # update typing
+                        self.update_typing(d["d"])
                     case 20:
                         self.start_game()
                     case 21:
@@ -83,6 +101,9 @@ class Client:
         self.log("connection loop end")
         self.broadcast({"op": 11, "d": {"username": self.username}})
         self.server.clients.remove(self)
+
+    def update_typing(self, d: dict):
+        self.broadcast({"op": 1, "d": d})
 
     def auth(self, d: dict):
         self.log("authorizing")
@@ -105,7 +126,10 @@ class Client:
         self.update_prefix()
 
         self.broadcast(
-            {"op": 10, "d": {"username": self.username, "admin": self.admin}}
+            {
+                "op": 10,
+                "d": {"username": self.username, "admin": self.admin, "id": self.id},
+            }
         )
 
         self.log("authorized")
@@ -113,10 +137,13 @@ class Client:
 
         clients = self.server.get_clients(self)
 
-        shared.customSend(self.sock, {"op": 0, "d": {"clients": clients}})
+        shared.customSend(
+            self.sock,
+            {"op": 0, "d": {"clients": clients, "admin": self.admin, "id": self.id}},
+        )
 
     def send_error(self, msg: str):
-        shared.customSend(self.sock, {"op": 30, "d": "invalid username"})
+        shared.customSend(self.sock, {"op": 30, "d": msg})
         self.log(f"error: {msg}")
 
     def broadcast(self, d: dict):
@@ -131,12 +158,38 @@ class Server:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.handler = lastletter_mechanics.LastLetterHandler()
         self.clients: list[Client] = []
+        self.players = []
+        self.current_player = 0
+        self.start = False
 
         self.admin_password = "123"
 
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind((self.ip, self.port))
         self.sock.listen(4)
+
+    def start_game(self):
+        self.current_player = 0
+        self.players = self.get_all_clients()
+        self.handler.init()
+
+        prefix = self.handler.get_init_prefix()
+
+        self.server_broadcast(
+            {
+                "op": 0,
+                "d": {
+                    "username": self.players[self.current_player]["username"],
+                    "id": self.players[self.current_player]["id"],
+                    "prefix": prefix,
+                },
+            }
+        )
+
+        self.start = True
+
+    def handle_game(self):
+        pass
 
     def listen(self):
         self.log(
@@ -167,6 +220,13 @@ class Server:
 
             self.log(f"{client.prefix} broadcasted to {c.prefix} {d}")
 
+    def server_broadcast(self, d: dict):
+        self.log("server broadcast")
+
+        for c in self.clients:
+            shared.customSend(c.sock, {"op": 100, "d": d})
+            self.log(f"server broadcasted to {c.prefix} {d}")
+
     def get_clients(self, me: Client):
         data = []
 
@@ -174,9 +234,28 @@ class Server:
             if client.id == me.id:
                 continue
 
-            data.append({"username": client.username, "admin": client.admin})
+            data.append(
+                {"username": client.username, "admin": client.admin, "id": client.id}
+            )
 
         return data
+
+    def get_all_clients(self):
+        data = []
+
+        for client in self.clients:
+            data.append(
+                {"username": client.username, "admin": client.admin, "id": client.id}
+            )
+
+        return data
+
+    def get_client_from_id(self, id: str):
+        for client in self.clients:
+            if client.id == id:
+                return client
+
+        return None
 
 
 if __name__ == "__main__":
