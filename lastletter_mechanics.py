@@ -29,8 +29,8 @@ class LastLetterHandler:
         self.default_cache_config = {}
         self.cache_json = {}
 
-    def log(self, d: str):
-        print(d)
+    def log(self, d: str, end="\n"):
+        print(d, end=end)
 
     def cache(self):
         self.log("checking wordpack cache")
@@ -68,6 +68,16 @@ class LastLetterHandler:
 
         return False
 
+    def clean_words(self):
+        self.log("cleaning words")
+
+        word_count = len(self.words)
+
+        for i, word in enumerate(self.words):
+            self.words[i] = word.strip()
+            if not i % 15:
+                self.log(f"{i}/{word_count} words cleaned", end="\r")
+
     def init(self):
         self.log("loading word packs")
 
@@ -93,6 +103,7 @@ class LastLetterHandler:
 
             self.words.pop(-1)
 
+        self.clean_words()
         self.dynamic_words = self.words.copy()
         self.log("loading available prefixes")
 
