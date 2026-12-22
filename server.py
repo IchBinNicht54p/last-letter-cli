@@ -65,11 +65,14 @@ class Client:
                     break
 
             if not valid:
-                self.send_error(f"{word} doe not begin with the start prefix")
+                self.lose_hp()
+                self.send_error(f"{word} does not begin with the start prefix")
 
                 return
         else:
             if not word.startswith(self.server.current_prefix):
+                self.lose_hp()
+
                 self.send_error(
                     f"{word} does not begin with {self.server.current_prefix}"
                 )
@@ -77,6 +80,7 @@ class Client:
         feedback = self.server.handler.use_word(word)
 
         if not feedback:
+            self.lose_hp()
             self.send_error(f"{word} is not a valid word")
 
             return
@@ -154,7 +158,12 @@ class Client:
         self.broadcast(
             {
                 "op": 10,
-                "d": {"username": self.username, "admin": self.admin, "id": self.id},
+                "d": {
+                    "username": self.username,
+                    "admin": self.admin,
+                    "id": self.id,
+                    "hp": self.server.default_hp,
+                },
             }
         )
 
@@ -165,8 +174,19 @@ class Client:
 
         shared.customSend(
             self.sock,
-            {"op": 0, "d": {"clients": clients, "admin": self.admin, "id": self.id}},
+            {
+                "op": 0,
+                "d": {
+                    "clients": clients,
+                    "admin": self.admin,
+                    "id": self.id,
+                    "hp": self.server.default_hp,
+                },
+            },
         )
+
+    def lose_hp(self, amount=1):
+        self.server.lose_hp(self.id, amount)
 
     def send_error(self, msg: str):
         shared.customSend(self.sock, {"op": 30, "d": msg})
@@ -186,6 +206,7 @@ class Server:
         self.clients: list[Client] = []
         self.players = []
         self.current_player = 0
+        self.default_hp = 3
         self.start_prefix = []
         self.current_prefix = ""
         self.start = False
@@ -201,8 +222,11 @@ class Server:
         self.beginning = True
         self.current_player = 0
         self.players = self.get_all_clients()
-        self.handler.init()
 
+        for i in range(len(self.players)):
+            self.players[i]["hp"] = self.default_hp
+
+        self.handler.init()
         self.start_prefix = self.handler.get_init_prefix()
 
         self.server_broadcast(
@@ -218,13 +242,33 @@ class Server:
 
         self.start = True
 
-    def new_word(self, word: str):
+    def lose_hp(self, amount: int, id: str):
+        i = self.get_index_from_id(id)
+
+        if not i:
+            return
+
+        self.players[i]["hp"] -= amount
+        self.server_broadcast({"op": 2, "d": self.players[i]})
+
+        if self.players[i]["hp"] < 0:
+            self.players[i]["hp"] = 0
+            self.kill_player(i)
+
+    def kill_player(self, i: int):
+        self.server_broadcast({"op": 3, "d": self.players[i]})
+        self.players.pop(i)
+        self.next_player()
+
+    def next_player(self):
         self.current_player += 1
 
         if self.current_player > len(self.players) - 1:
             self.current_player = 0
 
+    def new_word(self, word: str):
         self.current_prefix = self.handler.create_prefix(word)
+        self.next_player()
 
         self.server_broadcast(
             {
@@ -301,7 +345,10 @@ class Server:
             if client.id == id:
                 return client
 
-        return None
+    def get_index_from_id(self, id: str):
+        for index, client in enumerate(self.players):
+            if client[id] == id:
+                return index
 
 
 if __name__ == "__main__":

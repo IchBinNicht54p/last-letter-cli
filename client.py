@@ -97,9 +97,14 @@ class Connection:
 
             match d["op"]:
                 case 0:
-                    self.clients["You"] = {"username": "You"}
                     self.admin = d["d"]["admin"]
                     self.id = d["d"]["id"]
+
+                    self.clients["You"] = {
+                        "username": "You",
+                        "hp": d["d"]["hp"],
+                        "admin": self.admin,
+                    }
 
                     for client in d["d"]["clients"]:
                         self.add_client(client)
@@ -145,6 +150,16 @@ class Connection:
                             else:
                                 self.my_turn = False
                                 self.opponent_input = ""
+                        case 2:
+                            self.clients[payload["id"]]["hp"] = payload["hp"]
+
+                        case 3:
+                            if payload["id"] == self.id:
+                                self.alert(
+                                    "you have just died! you are no longer in the game"
+                                )
+                            else:
+                                self.alert(f"{payload['username']} has just died!")
 
     def add_client(self, d: dict):
         self.clients[d["username"]] = d
@@ -199,7 +214,17 @@ class Connection:
             stdscr.addstr(0, (self.width // 2) - len(self.game_title), self.game_title)
 
             for index, client in enumerate(self.clients):
-                self.draw_line(stdscr, 2, index + 2, self.clients[client]["username"])
+                if self.clients[client]["admin"]:
+                    admin_text = "(Admin)"
+                else:
+                    admin_text = "(Player)"
+
+                self.draw_line(
+                    stdscr,
+                    2,
+                    index + 2,
+                    f"{index}: ({"self.clients[client]['hp']"} HP) {self.clients[client]['username']} {admin_text}",
+                )
 
             if self.admin and not self.start:
                 stdscr.addstr(8, 2, self.admin_text)
